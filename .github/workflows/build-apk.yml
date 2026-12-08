@@ -1,0 +1,79 @@
+
+name: Build Spider-Man APK
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Download game ZIP from Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.1.0 \
+            --pattern "spiderman-new-york-ultimate-prototype.zip"
+
+      - name: Extract game
+        run: |
+          unzip -q spiderman-new-york-ultimate-prototype.zip
+
+      - name: Install dependencies
+        working-directory: spiderman-new-york-ultimate
+        run: |
+          npm install
+          npm install @capacitor/core @capacitor/cli @capacitor/android
+
+      - name: Configure Capacitor
+        working-directory: spiderman-new-york-ultimate
+        run: |
+          cat > capacitor.config.json <<'EOF'
+          {
+            "appId": "com.spiderman.newyorkultimate",
+            "appName": "Spider-Man New York Ultimate",
+            "webDir": "dist"
+          }
+          EOF
+
+      - name: Build game
+        working-directory: spiderman-new-york-ultimate
+        run: npm run build
+
+      - name: Add Android
+        working-directory: spiderman-new-york-ultimate
+        run: npx cap add android
+
+      - name: Sync Android
+        working-directory: spiderman-new-york-ultimate
+        run: npx cap sync android
+
+      - name: Build APK
+        working-directory: spiderman-new-york-ultimate/android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Spider-Man-New-York-APK
+          path: spiderman-new-york-ultimate/android/app/build/outputs/apk/debug/app-debug.apk
